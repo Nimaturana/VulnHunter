@@ -17,7 +17,7 @@ def token_hash(token: str) -> str:
 
 
 def can_manage_website(user: User, website: Website) -> bool:
-    return website.user_id == user.id or normalize_role(user.role) in {"admin", "auditor"}
+    return website.user_id == user.id or normalize_role(user.role) == "admin"
 
 
 def create_challenge(db: Session, user: User, raw_url: str) -> tuple[Website, str]:

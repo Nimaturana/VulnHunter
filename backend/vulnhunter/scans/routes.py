@@ -128,7 +128,9 @@ async def list_scans(
     status: Optional[str] = None,
     current_user: User = Depends(get_current_user),
 ) -> list[ScanSummary]:
-    if normalize_role(current_user.role) in {"admin", "auditor"}:
+    # Solo el administrador tiene una vista global. Cada auditor, cliente o
+    # invitado queda limitado a los escaneos vinculados a su propia cuenta.
+    if normalize_role(current_user.role) == "admin":
         return scan_service.list_scans(limit=limit, offset=offset, status=status)
     db = SessionLocal()
     try:
@@ -157,7 +159,16 @@ async def scan_history(
     db = SessionLocal()
     try:
         points = []
-        for stored in crud.listar_scans_por_url(db, url):
+        role = normalize_role(current_user.role)
+        stored_scans = crud.listar_scans_por_url(db, url)
+        if role != "admin":
+            stored_scans = [
+                stored
+                for stored in stored_scans
+                if stored.requested_by_user_id == current_user.id
+                or (stored.website is not None and stored.website.user_id == current_user.id)
+            ]
+        for stored in stored_scans:
             counts = {"crit": 0, "high": 0, "med": 0, "low": 0}
             for finding in stored.findings:
                 key = {"CRITICAL": "crit", "HIGH": "high", "MEDIUM": "med"}.get(
@@ -227,7 +238,7 @@ def _require_scan_access(scan_id: str, current_user: User) -> None:
         if stored is None:
             raise HTTPException(status_code=404, detail="Escaneo no encontrado")
         role = normalize_role(current_user.role)
-        if role in {"admin", "auditor"}:
+        if role == "admin":
             return
         owns_website = stored.website is not None and stored.website.user_id == current_user.id
         if not owns_website and stored.requested_by_user_id != current_user.id:

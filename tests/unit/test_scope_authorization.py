@@ -8,7 +8,7 @@ from vulnhunter import security
 from vulnhunter.auth.dependencies import require_roles
 from vulnhunter.scans.models import ScanRequest
 from vulnhunter.websites import target_policy
-from vulnhunter.websites.service import token_hash, verification_locations, verify_website
+from vulnhunter.websites.service import can_manage_website, token_hash, verification_locations, verify_website
 
 
 def test_access_token_rejects_tampering(monkeypatch):
@@ -52,6 +52,18 @@ def test_guest_cannot_use_mutating_role_dependency():
     with pytest.raises(HTTPException) as error:
         dependency(current_user=SimpleNamespace(role="guest"))
     assert error.value.status_code == 403
+
+
+def test_auditor_cannot_manage_another_users_website():
+    auditor = SimpleNamespace(id=7, role="auditor")
+    foreign_website = SimpleNamespace(user_id=8)
+    assert can_manage_website(auditor, foreign_website) is False
+
+
+def test_admin_can_manage_any_website():
+    admin = SimpleNamespace(id=1, role="admin")
+    foreign_website = SimpleNamespace(user_id=8)
+    assert can_manage_website(admin, foreign_website) is True
 
 
 def test_target_policy_rejects_private_resolution(monkeypatch):
