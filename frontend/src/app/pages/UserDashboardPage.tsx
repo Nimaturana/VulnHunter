@@ -274,37 +274,37 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
 
 
   return (
-    <div style={{ minHeight: "100vh", width: "100%", backgroundColor: c.background, color: c.text, fontFamily: "'Inter', Arial, sans-serif", boxSizing: "border-box" }}>
+    <div className="client-dashboard" style={{ minHeight: "100vh", width: "100%", backgroundColor: c.background, color: c.text, fontFamily: "'Inter', Arial, sans-serif", boxSizing: "border-box" }}>
       {/* ───────── BARRA SUPERIOR ───────── */}
-      <div style={{ background: c.surface, borderBottom: `1px solid ${c.border}`, position: "sticky", top: 0, zIndex: 10 }}>
-        <div style={{ maxWidth: "1200px", margin: "0 auto", height: "68px", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px" }}>
+      <div className="client-topbar" style={{ background: c.surface, borderBottom: `1px solid ${c.border}`, position: "sticky", top: 0, zIndex: 10 }}>
+        <div className="client-topbar-inner" style={{ maxWidth: "1200px", margin: "0 auto", height: "68px", display: "flex", alignItems: "center", justifyContent: "space-between", padding: "0 24px" }}>
           {/* Logo: al hacer clic, vuelve a la lista de sitios. */}
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer" }} onClick={() => setDetalle(null)}>
+          <div className="client-brand" style={{ display: "flex", alignItems: "center", gap: "10px", cursor: "pointer" }} onClick={() => setDetalle(null)}>
             <div style={{ width: "34px", height: "34px", borderRadius: "9px", background: c.primary, display: "grid", placeItems: "center", color: "#fff", fontWeight: 700 }}>V</div>
             <div style={{ fontWeight: 700, fontSize: "16px" }}>VulnHunter</div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
-            <div style={{ display: "flex", alignItems: "center", gap: "10px", paddingRight: "14px", borderRight: `1px solid ${c.border}` }}>
+          <div className="client-account" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+            <div className="client-profile" style={{ display: "flex", alignItems: "center", gap: "10px", paddingRight: "14px", borderRight: `1px solid ${c.border}` }}>
              <div style={{ width: "34px", height: "34px", borderRadius: "50%", background: "#E0E7FF", color: c.primary, display: "grid", placeItems: "center", fontWeight: 600, fontSize: "13px" }}>{iniciales}</div>
-              <div>
+              <div className="client-profile-copy">
                 <div style={{ fontSize: "13.5px", fontWeight: 600 }}>{nombreCompleto}</div>
                 <div style={{ fontSize: "12px", color: c.muted }}>{usuario?.email ?? ""}</div>
               </div>
 
             </div>
-            <button onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: "7px", background: "none", border: 0, color: c.muted, fontWeight: 500, fontSize: "13.5px", cursor: "pointer", padding: "8px 10px", borderRadius: "8px" }}>
+            <button className="client-logout" onClick={onBack} style={{ display: "inline-flex", alignItems: "center", gap: "7px", background: "none", border: 0, color: c.muted, fontWeight: 500, fontSize: "13.5px", cursor: "pointer", padding: "8px 10px", borderRadius: "8px" }}>
               ← Cerrar sesión
             </button>
           </div>
         </div>
       </div>
 
-      <main style={{ maxWidth: "1200px", margin: "0 auto", padding: "40px 24px 64px" }}>
+      <main className="client-main" style={{ maxWidth: "1200px", margin: "0 auto", padding: "40px 24px 64px" }}>
         {/* Si NO hay detalle abierto → mostramos la vista de inicio (sitios). */}
         {detalle === null ? (
           <>
             {/* ENCABEZADO. */}
-            <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "28px" }}>
+            <header className="client-dashboard-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-end", marginBottom: "28px" }}>
               <div>
                 <h1 style={{ margin: 0, fontSize: "30px", fontWeight: 700, letterSpacing: "-0.02em" }}>Hola, {usuario?.nombre ?? ""}</h1>
                 <p style={{ color: c.muted, fontSize: "15px", margin: "6px 0 0" }}>Estado de seguridad de tus sitios</p>
@@ -321,12 +321,12 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
             {/* ───────── FORMULARIO DE NUEVO ESCANEO ───────── */}
             {/* Solo se muestra cuando formAbierto es true (al apretar "+ Nuevo escaneo"). */}
             {puedeEscanear && formAbierto && (
-              <div style={{ ...card, padding: "22px 24px", marginBottom: "32px" }}>
+              <div className="client-scan-panel" style={{ ...card, padding: "22px 24px", marginBottom: "32px" }}>
                 <div style={{ fontSize: "16px", fontWeight: 600, marginBottom: "4px" }}>Escanear un sitio</div>
                 <div style={{ fontSize: "13px", color: c.muted, marginBottom: "16px" }}>
                   Escribe la dirección completa de tu sitio web. El análisis puede tardar un par de minutos.
                 </div>
-                <div style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
+                <div className="client-scan-row" style={{ display: "flex", gap: "10px", alignItems: "flex-start" }}>
                   {/* Campo donde el usuario escribe la URL. */}
                   <input
                     type="text"
@@ -361,7 +361,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
 
             {/* 3 TARJETAS DE RESUMEN. */}
                        {/* 3 TARJETAS DE RESUMEN (con datos reales). */}
-            <section style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "20px", marginBottom: "40px" }}>
+            <section className="client-kpis" style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "20px", marginBottom: "40px" }}>
               {[
                 { value: String(sitiosReales.length), label: "Mis sitios", foot: "Sitios asociados a tu cuenta" },
                 { value: String(misEscaneos.length), label: "Mis escaneos", foot: "Escaneos realizados en total" },
@@ -371,7 +371,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
                   foot: "Vulnerabilidades detectadas",
                 },
               ].map((r) => (
-                <div key={r.label} style={{ ...card, padding: "22px 24px", display: "flex", alignItems: "center", gap: "18px" }}>
+                <div className="client-kpi-card" key={r.label} style={{ ...card, padding: "22px 24px", display: "flex", alignItems: "center", gap: "18px" }}>
                   <div>
                     <div style={{ fontSize: "32px", fontWeight: 700, letterSpacing: "-0.025em", lineHeight: 1 }}>{r.value}</div>
                     <div style={{ fontSize: "14px", fontWeight: 500, marginTop: "6px" }}>{r.label}</div>
@@ -383,7 +383,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
 
 
                       {/* SECCIÓN "MIS SITIOS". */}
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "16px" }}>
+            <div className="client-section-heading" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: "16px" }}>
               <h2 style={{ fontSize: "18px", fontWeight: 600, margin: 0 }}>Mis sitios</h2>
               <span style={{ fontSize: "13px", color: c.muted }}>Solo se muestran los sitios asociados a tu cuenta</span>
             </div>
@@ -418,7 +418,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
               </div>
             ) : (
               /* CASO 3: el usuario tiene sitios → mostramos las tarjetas reales. */
-              <div style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px" }}>
+              <div className="client-sites-grid" style={{ display: "grid", gridTemplateColumns: "repeat(2, 1fr)", gap: "20px" }}>
                 {sitiosReales.map(({ ultimo, total }) => {
                   // Datos reales de este sitio.
                   const riesgo = nivelARiesgo(ultimo.risk_level);
@@ -426,15 +426,15 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
                   // Dominio legible a partir de la url (sin http:// ni barras).
                   const dominio = ultimo.url.replace(/^https?:\/\//, "").replace(/\/$/, "");
                   return (
-                    <div key={ultimo.url} style={{ ...card, padding: "24px", display: "flex", flexDirection: "column", gap: "22px" }}>
-                      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: "14px" }}>
+                    <div className="client-site-card" key={ultimo.url} style={{ ...card, padding: "24px", display: "flex", flexDirection: "column", gap: "22px" }}>
+                      <div className="client-site-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: "12px" }}>
+                        <div className="client-site-identity" style={{ display: "flex", alignItems: "center", gap: "14px" }}>
                           <div style={{ width: "44px", height: "44px", borderRadius: "11px", border: `1px solid ${c.border}`, display: "grid", placeItems: "center", fontWeight: 600, fontSize: "16px", color: c.muted }}>
                             {dominio[0]?.toUpperCase() ?? "?"}
                           </div>
-                          <div>
+                          <div className="client-site-copy">
                             <div style={{ fontSize: "17px", fontWeight: 600 }}>{dominio}</div>
-                            <div style={{ fontSize: "13px", color: c.muted, marginTop: "2px" }}>{ultimo.url}</div>
+                            <div className="client-site-url" style={{ fontSize: "13px", color: c.muted, marginTop: "2px" }}>{ultimo.url}</div>
                           </div>
                         </div>
                         <span style={{ fontSize: "13px", fontWeight: 600, padding: "5px 11px", borderRadius: "999px", background: tag.bg, color: tag.color }}>
@@ -442,7 +442,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
                         </span>
                       </div>
 
-                      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", border: `1px solid ${c.border}`, borderRadius: "11px", overflow: "hidden" }}>
+                      <div className="client-site-metrics" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", border: `1px solid ${c.border}`, borderRadius: "11px", overflow: "hidden" }}>
                         <div style={{ padding: "14px 16px" }}>
                           <div style={{ fontSize: "12.5px", color: c.muted }}>Vulnerabilidades</div>
                           <div style={{ fontSize: "20px", fontWeight: 700, marginTop: "4px", display: "flex", alignItems: "baseline", gap: "6px" }}>
@@ -461,7 +461,7 @@ function UserDashboard({ usuario, onBack }: UserDashboardProps) {
                         {total} {total === 1 ? "escaneo realizado" : "escaneos realizados"}
                       </div>
 
-                      <div style={{ display: "flex", gap: "10px", paddingTop: "18px", borderTop: "1px solid #F1F2F4" }}>
+                      <div className="client-site-actions" style={{ display: "flex", gap: "10px", paddingTop: "18px", borderTop: "1px solid #F1F2F4" }}>
                         {/* Acciones conectadas al detalle y al reporte del escaneo. */}
                         
                           {puedeEscanear && <button

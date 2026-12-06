@@ -45,11 +45,12 @@ function formatApiErrorDetail(detail: unknown): string | null {
     return messages.length ? messages.join(" · ") : null;
   }
   if (detail && typeof detail === "object") {
-    try {
-      return JSON.stringify(detail);
-    } catch {
-      return null;
+    const payload = detail as Record<string, unknown>;
+    for (const key of ["message", "error", "detail"]) {
+      const nested = formatApiErrorDetail(payload[key]);
+      if (nested) return nested;
     }
+    return null;
   }
   return null;
 }
@@ -69,7 +70,7 @@ export async function apiRequest<T>(
   });
 
   if (!response.ok) {
-    let message = `La API respondió con estado ${response.status}`;
+    let message = `No fue posible completar la solicitud (HTTP ${response.status}).`;
     try {
       const payload = (await response.json()) as { detail?: unknown };
       message = formatApiErrorDetail(payload.detail) || message;

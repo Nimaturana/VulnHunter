@@ -97,7 +97,8 @@ class VulnHunterReportGenerator:
             borderWidth=1,
             borderColor=colors.HexColor('#3b82f6'),
             borderPadding=4,
-            leftIndent=8
+            leftIndent=8,
+            keepWithNext=1,
         ))
        
         # Subtítulo menor
@@ -108,7 +109,8 @@ class VulnHunterReportGenerator:
             spaceAfter=8,
             spaceBefore=12,
             textColor=colors.HexColor('#4b5563'),
-            fontName='Helvetica-Bold'
+            fontName='Helvetica-Bold',
+            keepWithNext=1,
         ))
        
         # Estilos de riesgo
@@ -770,7 +772,9 @@ class VulnHunterReportGenerator:
                     ))
 
             block.append(Spacer(1, 10))
-            sections.append(KeepTogether(block))
+            # Un scanner puede ocupar más de una página. Agrupar todo el bloque
+            # impide que ReportLab lo divida y puede dejar una hoja vacía.
+            sections.append(block)
 
         if not sections:
             sections.append(Paragraph(
@@ -778,12 +782,15 @@ class VulnHunterReportGenerator:
                 self.styles['ProfessionalBody'],
             ))
 
-        # Mantener el título junto al primer resultado evita una página vacía.
-        story.append(KeepTogether([
-            Paragraph("3. RESULTADOS DEL ANÁLISIS POR SCANNER", self.styles['SectionTitle']),
-            sections[0],
-        ]))
-        story.extend(sections[1:])
+        story.append(Paragraph(
+            "3. RESULTADOS DEL ANÁLISIS POR SCANNER",
+            self.styles['SectionTitle'],
+        ))
+        for section in sections:
+            if isinstance(section, list):
+                story.extend(section)
+            else:
+                story.append(section)
         return story
 
     def _create_comprehensive_vulnerability_details(self, scan_data):

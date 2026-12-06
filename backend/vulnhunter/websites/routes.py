@@ -54,7 +54,9 @@ def list_websites(
     current_user: User = Depends(get_current_user),
 ) -> list[Website]:
     query = db.query(Website)
-    if normalize_role(current_user.role) in {"client", "guest"}:
+    # La vista global es exclusiva del administrador. Un auditor no debe poder
+    # descubrir ni administrar dominios pertenecientes a otra cuenta.
+    if normalize_role(current_user.role) != "admin":
         query = query.filter(Website.user_id == current_user.id)
     return query.order_by(Website.created_at.desc()).all()
 

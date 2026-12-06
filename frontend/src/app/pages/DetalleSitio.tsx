@@ -163,22 +163,22 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
     : hallazgos;
 
   return (
-    <div style={{ color: c.text, fontFamily: "'Inter', Arial, sans-serif" }}>
+    <div className="client-detail" style={{ color: c.text, fontFamily: "'Inter', Arial, sans-serif" }}>
       {/* Migas de pan: volver. */}
-      <div style={{ fontSize: "13.5px", color: c.muted, marginBottom: "18px" }}>
+      <div className="client-detail-breadcrumb" style={{ fontSize: "13.5px", color: c.muted, marginBottom: "18px" }}>
         <span style={{ cursor: "pointer" }} onClick={onVolver}>← Mis sitios</span>
         <span> / </span>
         <span style={{ color: c.text, fontWeight: 500 }}>{dominio}</span>
       </div>
 
       {/* Cabecera: dominio + badge de riesgo + botón PDF. */}
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
-        <div style={{ display: "flex", alignItems: "center", gap: "16px" }}>
+      <div className="client-detail-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "24px" }}>
+        <div className="client-detail-title" style={{ display: "flex", alignItems: "center", gap: "16px" }}>
           <div style={{ width: "52px", height: "52px", borderRadius: "13px", border: `1px solid ${c.border}`, display: "grid", placeItems: "center", fontWeight: 600, fontSize: "19px", color: c.muted }}>
             {dominio[0]?.toUpperCase() ?? "?"}
           </div>
-          <div>
-            <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
+          <div className="client-detail-title-copy">
+            <div className="client-detail-title-row" style={{ display: "flex", alignItems: "center", gap: "12px" }}>
               <h1 style={{ margin: 0, fontSize: "26px", fontWeight: 700, letterSpacing: "-0.02em" }}>{dominio}</h1>
               <span style={{ fontSize: "13px", fontWeight: 600, padding: "5px 11px", borderRadius: "999px", background: tag.bg, color: tag.color }}>
                 Riesgo {sevName[riesgo]}
@@ -189,15 +189,15 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
             </div>
           </div>
         </div>
-        <button onClick={() => void downloadReport(scanId)} style={{ display: "inline-flex", alignItems: "center", gap: "7px", background: "#fff", color: c.text, border: `1px solid ${c.border}`, borderRadius: "9px", padding: "9px 14px", fontWeight: 500, fontSize: "13.5px", cursor: "pointer" }}>
+        <button className="client-detail-download" onClick={() => void downloadReport(scanId)} style={{ display: "inline-flex", alignItems: "center", gap: "7px", background: "#fff", color: c.text, border: `1px solid ${c.border}`, borderRadius: "9px", padding: "9px 14px", fontWeight: 500, fontSize: "13.5px", cursor: "pointer" }}>
           Descargar reporte PDF
         </button>
       </div>
 
       {/* Fila superior: gauge de riesgo (izq) + dona de severidades (der). */}
-      <div style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "20px", alignItems: "start", marginBottom: "20px" }}>
+      <div className="client-detail-summary" style={{ display: "grid", gridTemplateColumns: "360px 1fr", gap: "20px", alignItems: "start", marginBottom: "20px" }}>
         {/* GAUGE DE RIESGO. */}
-        <div style={card}>
+        <div className="client-detail-card" style={card}>
           <div style={{ padding: "20px 22px 0" }}>
             <div style={{ fontSize: "16px", fontWeight: 600 }}>Nivel de riesgo</div>
             <div style={{ fontSize: "13px", color: c.muted, marginTop: "3px" }}>Puntaje general de este escaneo</div>
@@ -240,12 +240,12 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
         </div>
 
         {/* DONA DE SEVERIDADES. */}
-        <div style={card}>
+        <div className="client-detail-card" style={card}>
           <div style={{ padding: "20px 22px 0" }}>
             <div style={{ fontSize: "16px", fontWeight: 600 }}>Vulnerabilidades por severidad</div>
             <div style={{ fontSize: "13px", color: c.muted, marginTop: "3px" }}>Hallazgos de este escaneo</div>
           </div>
-          <div style={{ display: "flex", alignItems: "center", gap: "24px", padding: "12px 22px 24px", flexWrap: "wrap" }}>
+          <div className="client-detail-severity" style={{ display: "flex", alignItems: "center", gap: "24px", padding: "12px 22px 24px", flexWrap: "wrap" }}>
             <div style={{ position: "relative", width: "180px", height: "180px" }}>
               <ResponsiveContainer width={180} height={180}>
                 <PieChart>
@@ -277,7 +277,7 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
       </div>
 
       {/* EVOLUCIÓN DE TU SEGURIDAD (línea de historial). */}
-      <div style={{ ...card, marginBottom: "20px" }}>
+      <div className="client-detail-card client-detail-evolution" style={{ ...card, marginBottom: "20px" }}>
         <div style={{ padding: "20px 22px 0" }}>
           <div style={{ fontSize: "16px", fontWeight: 600 }}>Evolución de tu seguridad</div>
           <div style={{ fontSize: "13px", color: c.muted, marginTop: "3px" }}>
@@ -305,7 +305,7 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
       </div>
 
       {/* HALLAZGOS con filtros por chips. */}
-      <div style={card}>
+      <div className="client-detail-card client-findings" style={card}>
         <div style={{ padding: "20px 22px 14px" }}>
           <div style={{ fontSize: "16px", fontWeight: 600 }}>Hallazgos</div>
           <div style={{ fontSize: "13px", color: c.muted, marginTop: "3px" }}>Haz clic en un hallazgo para ver la descripción y cómo corregirlo</div>
@@ -341,18 +341,18 @@ function DetalleSitio({ scanId, url, onVolver }: DetalleSitioProps) {
               const sTag = tagStyle[sKey];
               return (
                 <div key={i} style={{ borderTop: `1px solid #F1F2F4` }}>
-                  <div onClick={() => setAbierto(abiertoEste ? null : i)} style={{ display: "grid", gridTemplateColumns: "96px 1fr 20px", alignItems: "center", gap: "16px", padding: "16px 22px", cursor: "pointer" }}>
+                  <div className="client-finding-row" onClick={() => setAbierto(abiertoEste ? null : i)} style={{ display: "grid", gridTemplateColumns: "96px 1fr 20px", alignItems: "center", gap: "16px", padding: "16px 22px", cursor: "pointer" }}>
                     <span style={{ fontSize: "12px", fontWeight: 600, padding: "3px 9px", borderRadius: "999px", background: sTag.bg, color: sTag.color, justifySelf: "start" }}>
                       {sevName[sKey]}
                     </span>
-                    <div>
+                    <div className="client-finding-copy">
                       <div style={{ fontSize: "14px", fontWeight: 500 }}>{f.type}</div>
                       <div style={{ fontSize: "12.5px", color: c.muted, marginTop: "3px", fontFamily: "ui-monospace, Menlo, monospace" }}>{f.location ?? ""}</div>
                     </div>
                     <span style={{ color: "#9CA3AF", transform: abiertoEste ? "rotate(90deg)" : "none", transition: "transform .2s" }}>›</span>
                   </div>
                   {abiertoEste && (
-                    <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", padding: "0 22px 20px 134px", fontSize: "13.5px", lineHeight: 1.6, color: "#374151" }}>
+                    <div className="client-finding-detail" style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "24px", padding: "0 22px 20px 134px", fontSize: "13.5px", lineHeight: 1.6, color: "#374151" }}>
                       <div>
                         <h4 style={{ fontSize: "12px", fontWeight: 600, color: c.muted, textTransform: "uppercase", letterSpacing: ".05em", marginBottom: "6px" }}>Descripción</h4>
                         {f.description ?? "Sin descripción."}
