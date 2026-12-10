@@ -38,8 +38,15 @@ class Settings:
     auth_secret_key: str = os.getenv("AUTH_SECRET_KEY", os.getenv("SECRET_KEY", "change-me"))
     access_token_minutes: int = int(os.getenv("ACCESS_TOKEN_MINUTES", "480"))
     allow_private_targets: bool = os.getenv("ALLOW_PRIVATE_TARGETS", "false").lower() == "true"
+    allow_unverified_active_scans: bool = (
+        os.getenv("ALLOW_UNVERIFIED_ACTIVE_SCANS", "false").lower() == "true"
+    )
     verification_timeout_seconds: float = float(os.getenv("VERIFICATION_TIMEOUT_SECONDS", "8"))
     verification_token_minutes: int = int(os.getenv("VERIFICATION_TOKEN_MINUTES", "60"))
+    preauthorized_lab_hosts: tuple[str, ...] = _csv_setting(
+        "PREAUTHORIZED_LAB_HOSTS",
+        "testphp.vulnweb.com,testasp.vulnweb.com,testaspnet.vulnweb.com,testhtml5.vulnweb.com",
+    )
     google_client_id: str = os.getenv("GOOGLE_CLIENT_ID", "").strip()
     guest_mode_enabled: bool = os.getenv("GUEST_MODE_ENABLED", "false").lower() == "true"
     guest_session_minutes: int = int(os.getenv("GUEST_SESSION_MINUTES", "60"))
@@ -48,3 +55,12 @@ class Settings:
 @lru_cache
 def get_settings() -> Settings:
     return Settings()
+
+
+def local_unrestricted_scans_enabled(settings: Settings | None = None) -> bool:
+    """Allow active scanners without domain verification only in development."""
+    current = settings or get_settings()
+    return (
+        current.environment.strip().lower() == "development"
+        and current.allow_unverified_active_scans
+    )

@@ -31,6 +31,15 @@ def normalize_origin(raw_url: str) -> str:
     return urlunsplit((parsed.scheme, netloc, "", "", ""))
 
 
+def normalize_scan_url(raw_url: str) -> str:
+    """Normalize a scan URL while preserving its path and query string."""
+    parsed = urlsplit(raw_url)
+    origin = urlsplit(normalize_origin(raw_url))
+    return urlunsplit(
+        (origin.scheme, origin.netloc, parsed.path or "/", parsed.query, "")
+    )
+
+
 def _is_forbidden(address: str) -> bool:
     ip = ipaddress.ip_address(address)
     return not ip.is_global
@@ -56,4 +65,11 @@ def validate_target(raw_url: str) -> str:
             "El objetivo resuelve a una dirección privada, local o reservada"
         )
     return origin
+
+
+def validate_scan_target(raw_url: str) -> str:
+    """Apply the target policy without discarding the requested page."""
+    target_url = normalize_scan_url(raw_url)
+    validate_target(target_url)
+    return target_url
 

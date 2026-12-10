@@ -1,3 +1,4 @@
+from bs4 import BeautifulSoup
 from requests.structures import CaseInsensitiveDict
 
 from vulnhunter.scanners.directory_scanner import DirectoryScanner
@@ -63,6 +64,36 @@ def test_sqli_ignores_database_error_already_present_in_baseline():
     assert scanner._analyze_response_for_sqli(
         FakeResponse(text), FakeResponse(text), "'", {"type": "test"}
     ) is None
+
+
+def test_sqli_form_data_keeps_named_submitter_and_hidden_fields():
+    form = BeautifulSoup(
+        """
+        <form method="get">
+          <input name="id" type="text">
+          <input name="csrf_token" type="hidden" value="abc123">
+          <input name="Submit" type="submit" value="Submit">
+        </form>
+        """,
+        "html.parser",
+    ).form
+
+    data, testable = SQLInjectionScanner._build_form_data(form)
+
+    assert data == {"id": "test", "csrf_token": "abc123", "Submit": "Submit"}
+    assert testable == ["id"]
+
+
+def test_sqli_form_data_supports_button_submitter():
+    form = BeautifulSoup(
+        '<form><input name="id"><button name="Submit">Buscar</button></form>',
+        "html.parser",
+    ).form
+
+    data, testable = SQLInjectionScanner._build_form_data(form)
+
+    assert data["Submit"] == "Buscar"
+    assert testable == ["id"]
 
 
 def test_directory_scanner_recognizes_spa_soft_404():

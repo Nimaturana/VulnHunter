@@ -120,7 +120,8 @@ class SQLInjectionScanner:
             
             # 3. Probar SQL injection en formularios
             for form in forms:
-                vuln_found = self._test_form_sqli(target_url, form)
+                vuln_found, tested = self._test_form_sqli(target_url, form)
+                results["params_tested"] += tested
                 if vuln_found:
                     results["vulnerabilities"].extend(vuln_found)
                     results["vulnerable"] = True
@@ -132,7 +133,8 @@ class SQLInjectionScanner:
                 param_urls.insert(0, target_url)
             param_urls = list(dict.fromkeys(param_urls))[:5]
             for param_url in param_urls:
-                url_vuln = self._test_url_sqli(param_url)
+                url_vuln, tested = self._test_url_sqli(param_url)
+                results["params_tested"] += tested
                 if url_vuln:
                     results["vulnerabilities"].extend(url_vuln)
                     results["vulnerable"] = True
@@ -157,11 +159,59 @@ class SQLInjectionScanner:
         
         return results
     
-    def _test_form_sqli(self, base_url: str, form) -> List[Dict]:
+    @staticmethod
+    def _build_form_data(form) -> tuple[dict[str, str], list[str]]:
+        """Build the successful controls a browser would submit."""
+        form_data: dict[str, str] = {}
+        testable_fields: list[str] = []
+        submitter_added = False
+
+        for field in form.find_all(["input", "textarea", "select", "button"]):
+            name = field.get("name")
+            if not name or field.has_attr("disabled"):
+                continue
+
+            tag_name = field.name.lower()
+            default_type = "submit" if tag_name == "button" else "text"
+            field_type = field.get("type", default_type).lower()
+
+            if field_type == "hidden":
+                form_data[name] = field.get("value", "")
+                continue
+            if field_type == "submit":
+                if not submitter_added:
+                    form_data[name] = (
+                        field.get("value") or field.get_text(strip=True) or "Submit"
+                    )
+                    submitter_added = True
+                continue
+            if field_type in {"button", "file", "reset", "image"}:
+                continue
+            if field_type in {"checkbox", "radio"}:
+                if field.has_attr("checked"):
+                    form_data[name] = field.get("value", "on")
+                continue
+
+            if tag_name == "select":
+                option = field.find("option", selected=True) or field.find("option")
+                value = "" if option is None else option.get("value", option.get_text())
+            elif tag_name == "textarea":
+                value = field.get_text() or "test"
+            else:
+                value = field.get("value") or "test"
+
+            form_data[name] = value
+            if not re.search(r"(csrf|xsrf|token|nonce)", name, re.I):
+                testable_fields.append(name)
+
+        return form_data, testable_fields
+
+    def _test_form_sqli(self, base_url: str, form) -> tuple[List[Dict], int]:
         """
         Prueba SQL injection en un formulario específico
         """
         vulnerabilities = []
+        tested_fields = 0
         
         try:
             # Obtener información del formulario
@@ -176,35 +226,15 @@ class SQLInjectionScanner:
                 base_origin.scheme,
                 base_origin.netloc,
             ):
-                return vulnerabilities
+                return vulnerabilities, tested_fields
             if method not in {'get', 'post'}:
-                return vulnerabilities
+                return vulnerabilities, tested_fields
             
             # Obtener todos los campos del formulario
-            inputs = form.find_all(['input', 'textarea', 'select'])
-            form_data = {}
-            testable_fields = []
-            
-            for input_field in inputs:
-                name = input_field.get('name')
-                if name:
-                    input_type = input_field.get('type', 'text').lower()
-                    
-                    # Asignar valores por defecto según el tipo
-                    if input_type in ['text', 'search', 'email', 'url', 'number']:
-                        form_data[name] = 'test'
-                        testable_fields.append(name)
-                    elif input_type == 'hidden':
-                        form_data[name] = input_field.get('value', '')
-                    elif input_type in ['submit', 'button', 'file', 'reset']:
-                        continue
-                    else:
-                        form_data[name] = 'test'
-                        if not re.search(r'(csrf|xsrf|token|nonce)', name, re.I):
-                            testable_fields.append(name)
+            form_data, testable_fields = self._build_form_data(form)
             
             if not form_data:
-                return vulnerabilities
+                return vulnerabilities, tested_fields
             
             print(f"💉 Probando SQL injection en formulario: {form_url}")
             print(f"   Campos: {list(form_data.keys())}")
@@ -222,11 +252,12 @@ class SQLInjectionScanner:
                 normal_content = normal_response.text
                 normal_length = len(normal_content)
             except requests.RequestException:
-                return vulnerabilities
+                return vulnerabilities, tested_fields
             
             # Probar cada payload en cada campo susceptible
             for field_name in testable_fields:
                 if self._is_injectable_field(field_name, form_data[field_name]):
+                    tested_fields += 1
                     for payload in self.sql_payloads:
                         test_data = form_data.copy()
                         test_data[field_name] = payload
@@ -265,24 +296,26 @@ class SQLInjectionScanner:
         except Exception as e:
             print(f"❌ Error probando formulario SQL injection: {e}")
         
-        return vulnerabilities
+        return vulnerabilities, tested_fields
     
-    def _test_url_sqli(self, url: str) -> List[Dict]:
+    def _test_url_sqli(self, url: str) -> tuple[List[Dict], int]:
         """
         Prueba SQL injection en una URL que ya tiene parámetros
         """
         vulnerabilities = []
+        tested_params = 0
         
         try:
             parsed_url = urlparse(url)
             if not parsed_url.query:
-                return vulnerabilities
+                return vulnerabilities, tested_params
             
             # Obtener respuesta normal
             normal_response = self.session.get(url, timeout=15, allow_redirects=False)
             
             params = parse_qsl(parsed_url.query, keep_blank_values=True)
             for index, (param_name, _param_value) in enumerate(params):
+                tested_params += 1
                 for payload in self.sql_payloads[:5]:
                     try:
                         modified = list(params)
@@ -314,7 +347,7 @@ class SQLInjectionScanner:
         except Exception as e:
             print(f"❌ Error probando URL SQL injection: {e}")
         
-        return vulnerabilities
+        return vulnerabilities, tested_params
     
     def _analyze_response_for_sqli(self, response, normal_response, payload, base_info) -> Optional[Dict]:
         """

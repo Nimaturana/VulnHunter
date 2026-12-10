@@ -4,7 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query
 from fastapi.responses import FileResponse
 
-from vulnhunter.config import get_settings
+from vulnhunter.config import get_settings, local_unrestricted_scans_enabled
 from vulnhunter.auth.dependencies import get_current_user, require_roles
 from vulnhunter.database import crud
 from vulnhunter.database.connection import SessionLocal, get_db
@@ -13,7 +13,12 @@ from vulnhunter.security import normalize_role
 from vulnhunter.scans.models import ReportInfo, ScanRequest, ScanSummary
 from vulnhunter.scans.service import scan_service
 from vulnhunter.tasks.dispatcher import enqueue_scan
-from vulnhunter.websites.target_policy import TargetPolicyError, normalize_origin, validate_target
+from vulnhunter.websites.target_policy import (
+    TargetPolicyError,
+    normalize_origin,
+    validate_scan_target,
+)
+from vulnhunter.websites.service import can_manage_website
 
 router = APIRouter(tags=["scans"])
 
@@ -31,31 +36,59 @@ async def start_scan(
     db=Depends(get_db),
     current_user: User = Depends(require_roles("admin", "auditor")),
 ) -> dict:
+    unrestricted_local_mode = local_unrestricted_scans_enabled()
+    requested_url = str(request.url) if request.url is not None else None
+    target = requested_url
     origin: str | None = None
     if request.website_id is not None:
         website = db.get(Website, request.website_id)
         if website is None:
             raise HTTPException(status_code=404, detail="Sitio registrado no encontrado")
+        if not can_manage_website(current_user, website):
+            raise HTTPException(status_code=403, detail="No puedes escanear este sitio")
+        if requested_url is not None:
+            try:
+                requested_origin = normalize_origin(requested_url)
+            except TargetPolicyError as exc:
+                raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if requested_origin != website.url:
+                raise HTTPException(
+                    status_code=400,
+                    detail="La ruta solicitada no pertenece al sitio registrado",
+                )
+        else:
+            target = website.url
     else:
         try:
-            origin = normalize_origin(str(request.url))
+            assert requested_url is not None
+            origin = normalize_origin(requested_url)
         except TargetPolicyError as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
-        candidates = db.query(Website).filter(Website.url == origin).all()
-        if len(candidates) > 1:
-            raise HTTPException(status_code=409, detail="Usa website_id para identificar el sitio")
-        website = candidates[0] if candidates else None
+        if unrestricted_local_mode:
+            # A URL is sufficient in a private development instance. Avoid
+            # ambiguity when the same origin has historical duplicate records.
+            website = None
+        else:
+            candidates_query = db.query(Website).filter(Website.url == origin)
+            if normalize_role(current_user.role) != "admin":
+                candidates_query = candidates_query.filter(Website.user_id == current_user.id)
+            candidates = candidates_query.all()
+            if len(candidates) > 1:
+                raise HTTPException(status_code=409, detail="Usa website_id para identificar el sitio")
+            website = candidates[0] if candidates else None
 
     website_id: int | None = None
     if website is not None:
         if not website.is_active:
             raise HTTPException(status_code=403, detail="El sitio registrado está desactivado")
         if website.verification_status == "verified":
-            target = website.url
             website_id = website.id
         else:
             requested_scanners = set(request.scan_types)
-            if not requested_scanners.issubset(PASSIVE_UNREGISTERED_SCANNERS):
+            if (
+                not unrestricted_local_mode
+                and not requested_scanners.issubset(PASSIVE_UNREGISTERED_SCANNERS)
+            ):
                 raise HTTPException(
                     status_code=403,
                     detail=(
@@ -63,8 +96,7 @@ async def start_scan(
                         "y SSL/TLS. Los scanners activos requieren autorización."
                     ),
                 )
-            target = website.url
-    else:
+    elif not unrestricted_local_mode:
         requested_scanners = set(request.scan_types)
         if not requested_scanners.issubset(PASSIVE_UNREGISTERED_SCANNERS):
             raise HTTPException(
@@ -74,11 +106,10 @@ async def start_scan(
                     "y SSL/TLS. XSS, SQL Injection y Directorios requieren autorización."
                 ),
             )
-        assert origin is not None
-        target = origin
 
     try:
-        target_url = validate_target(target)
+        assert target is not None
+        target_url = validate_scan_target(target)
     except TargetPolicyError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
     try:
