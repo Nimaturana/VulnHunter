@@ -11,8 +11,31 @@ from reportlab.platypus.tableofcontents import TableOfContents
 from reportlab.lib.enums import TA_CENTER, TA_LEFT, TA_JUSTIFY
 from reportlab.graphics.shapes import Drawing, Rect, String
 from reportlab.graphics.charts.piecharts import Pie
-from datetime import datetime
+from datetime import datetime, timezone
 import os
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+
+DEFAULT_REPORT_TIMEZONE = "America/Santiago"
+
+
+def get_report_timezone() -> ZoneInfo:
+    """Return the configured display timezone, falling back safely to Santiago."""
+    configured = os.getenv("REPORT_TIMEZONE", DEFAULT_REPORT_TIMEZONE).strip()
+    try:
+        return ZoneInfo(configured)
+    except ZoneInfoNotFoundError:
+        return ZoneInfo(DEFAULT_REPORT_TIMEZONE)
+
+
+def report_datetime(value: str | datetime) -> datetime:
+    """Convert a stored UTC timestamp to the report's local timezone."""
+    parsed = value if isinstance(value, datetime) else datetime.fromisoformat(
+        value.replace("Z", "+00:00")
+    )
+    if parsed.tzinfo is None:
+        parsed = parsed.replace(tzinfo=timezone.utc)
+    return parsed.astimezone(get_report_timezone())
 
 
 class VulnHunterDocTemplate(SimpleDocTemplate):
@@ -381,7 +404,7 @@ class VulnHunterReportGenerator:
         """Generar reporte PDF completo y profesional"""
        
         if not output_path:
-            timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+            timestamp = datetime.now(get_report_timezone()).strftime("%Y%m%d_%H%M%S")
             scan_id_short = scan_data['scan_id'][:8] if scan_data.get('scan_id') else 'unknown'
             output_path = f"reports/VulnHunter_Report_{scan_id_short}_{timestamp}.pdf"
        
@@ -446,8 +469,13 @@ class VulnHunterReportGenerator:
         story.append(Spacer(1, 30))
        
         # Información del cliente/sitio
-        fecha_escaneo = datetime.fromisoformat(scan_data['started_at'].replace('Z', '+00:00')).strftime('%d de %B de %Y')
-        fecha_reporte = datetime.now().strftime('%d de %B de %Y a las %H:%M')
+        fecha_escaneo = report_datetime(scan_data['started_at']).strftime(
+            '%d de %B de %Y a las %H:%M'
+        )
+        fecha_reporte = datetime.now(get_report_timezone()).strftime(
+            '%d de %B de %Y a las %H:%M'
+        )
+        zona_reporte = get_report_timezone().key
        
         story.append(Paragraph("EVALUACIÓN DEL OBJETIVO", self.styles['CoverLabel']))
         story.append(Spacer(1, 3))
@@ -455,9 +483,9 @@ class VulnHunterReportGenerator:
         story.append(Spacer(1, 10))
         client_info = (
             f"ID del Reporte: {escape(str(scan_data['scan_id']))}<br/>"
-            f"Fecha de Evaluación: {fecha_escaneo}<br/>"
+            f"Fecha de Evaluación: {fecha_escaneo} ({escape(zona_reporte)})<br/>"
             f"Duración de la Evaluación: {scan_data.get('duration_seconds', 0)} segundos<br/>"
-            f"Reporte Generado: {fecha_reporte}"
+            f"Reporte Generado: {fecha_reporte} ({escape(zona_reporte)})"
         )
         story.append(Paragraph(client_info, self.styles['CenteredBody']))
         story.append(Spacer(1, 25))
@@ -1608,10 +1636,10 @@ def generate_comprehensive_pdf_report(scan_data, output_dir="reports"):
             scan_data['url'] = 'Objetivo Desconocido'
        
         if not scan_data.get('started_at'):
-            scan_data['started_at'] = datetime.now().isoformat()
+            scan_data['started_at'] = datetime.now(timezone.utc).isoformat()
        
         if not scan_data.get('completed_at'):
-            scan_data['completed_at'] = datetime.now().isoformat()
+            scan_data['completed_at'] = datetime.now(timezone.utc).isoformat()
        
         if not scan_data.get('duration_seconds'):
             scan_data['duration_seconds'] = 0
@@ -1639,7 +1667,7 @@ def generate_comprehensive_pdf_report(scan_data, output_dir="reports"):
             scan_data['risk_level'] = 'LOW'
        
         # Generar nombre de archivo profesional
-        timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+        timestamp = datetime.now(get_report_timezone()).strftime("%Y%m%d_%H%M%S")
         scan_id_short = scan_data['scan_id'][:8] if scan_data.get('scan_id') else 'unknown'
         filename = f"Reporte_Profesional_VulnHunter_{scan_id_short}_{timestamp}.pdf"
         output_path = os.path.join(output_dir, filename)

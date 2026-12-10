@@ -1,51 +1,49 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import type { Usuario } from "../../../shared/api/auth";
-import { listScans, obtenerMisEscaneos, type RiskLevel, type ScanSummary } from "../../../shared/api/scans";
+import { listWebsites, registerWebsite, type Website } from "../../../shared/api/websites";
 import { theme } from "../../../shared/styles/theme";
 
 const c = theme.colors;
-const DEMO_SITES = [
-  { url: "https://tienda-ejemplo.cl", risk: "HIGH" as RiskLevel, scans: 5, lastScan: "06/09/2026" },
-  { url: "https://empresa-demo.cl", risk: "MEDIUM" as RiskLevel, scans: 3, lastScan: "05/09/2026" },
-  { url: "https://portal-prueba.cl", risk: "LOW" as RiskLevel, scans: 2, lastScan: "04/09/2026" },
-];
-const riskTag: Record<RiskLevel, { bg: string; color: string; label: string; rank: number }> = {
-  CRITICAL: { bg: "#FEF2F2", color: c.severity.critical, label: "Crítico", rank: 5 },
-  HIGH: { bg: "#FFF7ED", color: c.severity.high, label: "Alto", rank: 4 },
-  MEDIUM: { bg: "#FEFCE8", color: "#A16207", label: "Medio", rank: 3 },
-  LOW: { bg: "#F0FDF4", color: c.severity.low, label: "Bajo", rank: 2 },
-  INFO: { bg: "#EFF6FF", color: "#2563EB", label: "Informativo", rank: 1 },
-};
 const card: React.CSSProperties = { background: c.surface, border: `1px solid ${c.border}`, borderRadius: 14, boxShadow: "0 4px 16px rgba(16,24,40,.04)" };
-const th: React.CSSProperties = { fontSize: 12, fontWeight: 500, color: c.muted, textAlign: "left", padding: "11px 22px", background: "#FAFAFB", borderTop: `1px solid ${c.border}`, borderBottom: `1px solid ${c.border}` };
+const LABS = ["http://testphp.vulnweb.com/", "http://testasp.vulnweb.com/", "http://testaspnet.vulnweb.com/", "http://testhtml5.vulnweb.com/"];
+const DEMO: Website[] = LABS.slice(0, 3).map((url, id) => ({ id, url, user_id: 0, verification_status: "verified", verification_method: "demo", verified_at: new Date().toISOString(), is_active: true, created_at: new Date().toISOString() }));
 
 export default function Sites({ readOnly = false, currentUser }: { readOnly?: boolean; currentUser: Usuario | null }) {
-  const [scans, setScans] = useState<ScanSummary[]>([]);
+  const [sites, setSites] = useState<Website[]>(readOnly ? DEMO : []);
+  const [url, setUrl] = useState(LABS[0]);
   const [error, setError] = useState("");
-  useEffect(() => {
-    if (readOnly) return;
-    (currentUser?.role === "admin" ? listScans() : obtenerMisEscaneos()).then(setScans).catch((reason) => setError(reason instanceof Error ? reason.message : "No fue posible cargar los sitios."));
-  }, [readOnly, currentUser?.id, currentUser?.role]);
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const refresh = async () => { if (!readOnly) setSites(await listWebsites()); };
 
-  const sites = useMemo(() => {
-    if (readOnly) return DEMO_SITES;
-    const grouped = new Map<string, ScanSummary[]>();
-    scans.forEach((scan) => grouped.set(scan.url, [...(grouped.get(scan.url) || []), scan]));
-    return [...grouped.entries()].map(([url, items]) => {
-      const sorted = [...items].sort((a, b) => new Date(b.started_at).getTime() - new Date(a.started_at).getTime());
-      const risk = [...items].sort((a, b) => riskTag[b.risk_level].rank - riskTag[a.risk_level].rank)[0]?.risk_level || "INFO";
-      return { url, risk, scans: items.length, lastScan: new Intl.DateTimeFormat("es-CL").format(new Date(sorted[0].started_at)) };
-    });
-  }, [readOnly, scans]);
+  useEffect(() => { void refresh().catch((reason) => setError(reason instanceof Error ? reason.message : "No fue posible cargar los sitios.")); }, [readOnly, currentUser?.id]);
+
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault(); setSaving(true); setError(""); setMessage("");
+    try {
+      const result = await registerWebsite(url);
+      if (result.website.verification_status === "verified") setMessage("Laboratorio autorizado. Ya puedes ejecutar los cinco scanners.");
+      else setMessage("Sitio registrado como pendiente. Puedes ejecutar Headers y SSL/TLS; los laboratorios sugeridos habilitan los cinco scanners.");
+      await refresh();
+    } catch (reason) { setError(reason instanceof Error ? reason.message : "No fue posible registrar el laboratorio."); }
+    finally { setSaving(false); }
+  };
 
   return <main className="responsive-page" style={{ flex: 1, padding: "36px 44px 48px", background: c.background, color: c.text }}>
-    <header style={{ marginBottom: 28 }}><h1 style={{ margin: 0, fontSize: 30 }}>Sitios web</h1><p style={{ color: c.muted, margin: "6px 0 0" }}>{readOnly ? "Datos de demostración" : "Sitios analizados por tu cuenta"}</p></header>
-    {error && <div style={{ color: c.severity.critical, marginBottom: 16 }}>{error}</div>}
-    <section className="responsive-table-card data-desktop" style={card}><div style={{ display: "flex", justifyContent: "space-between", padding: "20px 22px 16px" }}><strong>Sitios monitoreados</strong><span style={{ color: c.muted }}>{sites.length} sitios</span></div>
-      {sites.length === 0 ? <div style={{ padding: 36, textAlign: "center", color: c.muted, borderTop: `1px solid ${c.border}` }}>Aún no hay sitios analizados. Inicia tu primer escaneo para registrarlos aquí.</div> : <table style={{ width: "100%", borderCollapse: "collapse" }}><thead><tr><th style={th}>Sitio</th><th style={th}>Riesgo actual</th><th style={th}>Escaneos</th><th style={th}>Último análisis</th></tr></thead><tbody>{sites.map((site) => { const host = new URL(site.url).hostname; const tag = riskTag[site.risk]; return <tr key={site.url} style={{ borderBottom: "1px solid #F1F2F4" }}><td style={{ padding: "14px 22px" }}><strong>{host}</strong><div style={{ color: c.muted, fontSize: 12 }}>{site.url}</div></td><td style={{ padding: "14px 22px" }}><span style={{ background: tag.bg, color: tag.color, padding: "3px 9px", borderRadius: 999, fontSize: 12, fontWeight: 600 }}>{tag.label}</span></td><td style={{ padding: "14px 22px", fontWeight: 600 }}>{site.scans}</td><td style={{ padding: "14px 22px", color: c.muted }}>{site.lastScan}</td></tr>; })}</tbody></table>}
-    </section>
-    <section className="data-mobile" aria-label="Sitios monitoreados">
-      {sites.length === 0 ? <article className="data-mobile-empty">Aún no hay sitios analizados.</article> : sites.map((site) => { const tag = riskTag[site.risk]; return <article className="data-mobile-card" key={site.url}><div className="data-mobile-title"><strong>{new URL(site.url).hostname}</strong><span>{site.url}</span></div><dl><div><dt>Riesgo</dt><dd><span style={{ background: tag.bg, color: tag.color }}>{tag.label}</span></dd></div><div><dt>Escaneos</dt><dd>{site.scans}</dd></div><div><dt>Último análisis</dt><dd>{site.lastScan}</dd></div></dl></article>; })}
+    <header style={{ marginBottom: 24 }}><h1 style={{ margin: 0, fontSize: 30 }}>Sitios web</h1><p style={{ color: c.muted, margin: "6px 0 0" }}>{readOnly ? "Datos de demostración" : "Laboratorios autorizados para tus análisis"}</p></header>
+    {!readOnly && <form onSubmit={submit} style={{ ...card, padding: 22, marginBottom: 20, display: "grid", gap: 14 }}>
+      <div><strong>Agregar sitio o laboratorio</strong><p style={{ color: c.muted, margin: "5px 0 0", fontSize: 13 }}>Escribe una URL o selecciona una sugerencia. Los laboratorios oficiales quedan listos inmediatamente.</p></div>
+      <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
+        <input type="url" list="vulnhunter-labs" required value={url} onChange={(event) => setUrl(event.target.value)} placeholder="https://sitio-autorizado.cl" style={{ flex: "1 1 390px", padding: "11px 12px", border: `1px solid ${c.border}`, borderRadius: 9, background: "white" }} />
+        <datalist id="vulnhunter-labs">{LABS.map((lab) => <option value={lab} key={lab} />)}</datalist>
+        <button type="submit" disabled={saving} style={{ border: 0, borderRadius: 9, padding: "11px 18px", background: c.primary, color: "white", fontWeight: 700, cursor: "pointer" }}>{saving ? "Registrando…" : "+ Registrar sitio"}</button>
+      </div>
+    </form>}
+    {error && <div role="alert" style={{ color: c.severity.critical, background: "#FEF2F2", border: "1px solid #FECACA", padding: 12, borderRadius: 9, marginBottom: 16 }}>{error}</div>}
+    {message && <div role="status" style={{ color: "#166534", background: "#F0FDF4", border: "1px solid #BBF7D0", padding: 12, borderRadius: 9, marginBottom: 16 }}>{message}</div>}
+    <section className="responsive-table-card" style={card}>
+      <div style={{ display: "flex", justifyContent: "space-between", padding: "20px 22px 16px" }}><strong>Dominios registrados</strong><span style={{ color: c.muted }}>{sites.length} sitios</span></div>
+      {sites.length === 0 ? <div style={{ padding: 36, textAlign: "center", color: c.muted, borderTop: `1px solid ${c.border}` }}>Aún no has registrado laboratorios.</div> : <div>{sites.map((site) => <article key={site.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 16, padding: "16px 22px", borderTop: `1px solid ${c.border}`, flexWrap: "wrap" }}><div><strong>{new URL(site.url).hostname}</strong><div style={{ color: c.muted, fontSize: 12, marginTop: 3 }}>{site.url}</div></div><span style={{ padding: "5px 10px", borderRadius: 999, background: site.verification_status === "verified" ? "#ECFDF3" : "#FFF7ED", color: site.verification_status === "verified" ? "#027A48" : "#B54708", fontSize: 12, fontWeight: 700 }}>{site.verification_status === "verified" ? "✓ Listo · 5 scanners" : "Pendiente"}</span></article>)}</div>}
     </section>
   </main>;
 }

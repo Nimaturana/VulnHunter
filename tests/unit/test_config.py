@@ -1,6 +1,6 @@
 from pathlib import Path
 
-from vulnhunter.config import REPOSITORY_ROOT, Settings
+from vulnhunter.config import REPOSITORY_ROOT, Settings, local_unrestricted_scans_enabled
 
 
 def test_repository_root_points_to_project_directory():
@@ -19,3 +19,11 @@ def test_task_queue_is_disabled_outside_docker_by_default(monkeypatch):
     monkeypatch.delenv("TASK_QUEUE_ENABLED", raising=False)
 
     assert Settings().task_queue_enabled is False
+
+
+def test_unverified_active_scans_require_development_environment():
+    development = Settings(environment="development", allow_unverified_active_scans=True)
+    production = Settings(environment="production", allow_unverified_active_scans=True)
+
+    assert local_unrestricted_scans_enabled(development) is True
+    assert local_unrestricted_scans_enabled(production) is False

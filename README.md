@@ -113,6 +113,13 @@ del cliente a sus reportes. Consulta la explicación y prueba paso a paso en
 La comparación experimental con OWASP ZAP está descrita en
 [`docs/validation/experimental-evaluation.md`](docs/validation/experimental-evaluation.md).
 
+En una instancia privada de desarrollo puedes habilitar los cinco scanners sobre
+cualquier URL pública sin verificar el dominio. Define
+`ALLOW_UNVERIFIED_ACTIVE_SCANS=true`; esta opción solo tiene efecto con
+`ENVIRONMENT=development`. La protección contra destinos privados y locales
+permanece activa. Para analizar servicios de una red de laboratorio aislada,
+define además `ALLOW_PRIVATE_TARGETS=true`.
+
 ## Próximas fases obligatorias
 
 1. Sesiones con cookies HttpOnly, recuperación de cuenta y MFA administrativo.

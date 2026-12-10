@@ -83,6 +83,24 @@ def test_target_policy_normalizes_to_origin_only():
     assert target_policy.normalize_origin("HTTPS://Example.COM:443/a?x=1#f") == "https://example.com"
 
 
+def test_scan_target_preserves_path_query_and_non_default_port():
+    target = target_policy.normalize_scan_url(
+        "HTTPS://Example.COM:4280/vulnerabilities/sqli/?id=1#result"
+    )
+
+    assert target == "https://example.com:4280/vulnerabilities/sqli/?id=1"
+
+
+def test_scan_target_validation_keeps_specific_path(monkeypatch):
+    monkeypatch.setattr(
+        target_policy, "get_settings", lambda: SimpleNamespace(allow_private_targets=True)
+    )
+
+    assert target_policy.validate_scan_target(
+        "https://example.test:4280/vulnerabilities/sqli/"
+    ) == "https://example.test:4280/vulnerabilities/sqli/"
+
+
 def test_scan_request_requires_registered_target_reference():
     with pytest.raises(ValueError):
         ScanRequest()

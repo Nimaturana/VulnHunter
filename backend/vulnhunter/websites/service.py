@@ -22,6 +22,7 @@ def can_manage_website(user: User, website: Website) -> bool:
 
 def create_challenge(db: Session, user: User, raw_url: str) -> tuple[Website, str]:
     origin = validate_target(raw_url)
+    hostname = (urlsplit(origin).hostname or "").lower().rstrip(".")
     website = (
         db.query(Website)
         .filter(Website.user_id == user.id, Website.url == origin)
@@ -31,13 +32,21 @@ def create_challenge(db: Session, user: User, raw_url: str) -> tuple[Website, st
         website = Website(url=origin, user_id=user.id)
         db.add(website)
     token = f"vh_{secrets.token_urlsafe(32)}"
-    website.verification_token_hash = token_hash(token)
-    website.verification_status = "pending"
-    website.verification_method = None
-    website.verification_token_expires_at = datetime.now(timezone.utc) + timedelta(
-        minutes=get_settings().verification_token_minutes
-    )
-    website.verified_at = None
+    allowed_labs = {host.lower().rstrip(".") for host in get_settings().preauthorized_lab_hosts}
+    if hostname in allowed_labs:
+        website.verification_token_hash = None
+        website.verification_status = "verified"
+        website.verification_method = "preauthorized_lab"
+        website.verification_token_expires_at = None
+        website.verified_at = datetime.now(timezone.utc)
+    else:
+        website.verification_token_hash = token_hash(token)
+        website.verification_status = "pending"
+        website.verification_method = None
+        website.verification_token_expires_at = datetime.now(timezone.utc) + timedelta(
+            minutes=get_settings().verification_token_minutes
+        )
+        website.verified_at = None
     website.is_active = True
     db.commit()
     db.refresh(website)
